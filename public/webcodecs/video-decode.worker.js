@@ -41,7 +41,7 @@ function renderAnimationFrame() {
 }
 
 function handleFrame(frame) {
-  console.log("videoFrame", frame);
+  // console.log("videoFrame", frame);
   // Update statistics.
   if (startTime == null) {
     startTime = performance.now();

@@ -1,5 +1,11 @@
 "use client";
-import React, { useState, useRef, useCallback, useMemo } from "react";
+import React, {
+  useState,
+  useRef,
+  useCallback,
+  useMemo,
+  useEffect,
+} from "react";
 import { Button, FormControlLabel, Radio, RadioGroup } from "@mui/material";
 import styles from "./index.module.scss";
 
@@ -30,13 +36,28 @@ const Page = () => {
     }
   }, []);
 
-  const handleStart = () => {
+  const handleDecode = () => {
     const dataUri = `/video/bbb_video_${videoCodec}_frag.mp4`;
     const srcCanvas = canvasRef.current! as HTMLCanvasElement;
     const canvas = srcCanvas.transferControlToOffscreen();
     const worker = new Worker("/webcodecs/video-decode.worker.js");
     worker.addEventListener("message", updateStatus);
     worker.postMessage({ dataUri, canvas }, [canvas]);
+  };
+
+  const handleEncode = () => {
+    const srcCanvas = canvasRef.current! as HTMLCanvasElement;
+    const canvas = srcCanvas.transferControlToOffscreen();
+    const worker = new Worker("/webcodecs/video-encode.worker.js");
+
+    // worker.postMessage(
+    //   {
+    //     canvas: offscreen,
+    //     frame_source: reader,
+    //     fps: fps,
+    //   },
+    //   [offscreen, reader]
+    // );
   };
 
   return (
@@ -56,8 +77,11 @@ const Page = () => {
         <FormControlLabel value="hevc" control={<Radio />} label="H.265" />
       </RadioGroup>
       <p>
-        <Button variant="outlined" onClick={handleStart}>
-          Start
+        <Button variant="outlined" onClick={handleDecode}>
+          Decode
+        </Button>
+        <Button variant="outlined" onClick={handleEncode}>
+          Encode
         </Button>
       </p>
 

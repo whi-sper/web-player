@@ -85,7 +85,7 @@ class MP4Demuxer {
   #onReady(info) {
     this.#setStatus("demux", "Ready");
     const track = info.videoTracks[0];
-
+    console.log("track.codec", track.codec);
     // Generate and emit an appropriate VideoDecoderConfig.
     this.#onConfig({
       // Browser doesn't support parsing full vp8 codec (eg: `vp08.00.41.08`),
