@@ -1,85 +1,59 @@
 <html>
   <head>
-    <script src="/public/third-party/mp4box.all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js"></script>
   </head>
   <body>
+    <h1>Webcodecs API编解码demo</h1>
     <script>
-      var url = "/public/video/bbb_video_hevc_frag.mp4";
+      let url =
+        "https://xy-mono-dev.oss-cn-hangzhou.aliyuncs.com/feedback/HEVC.mp4";
 
-      var handleAudioEncoding = false;
-
-      var muxStarted = false;
+      let muxStarted = false;
 
       //---- MP4BOX VARIABLES
-      var nbSampleMax = 30; // nb samples extracted each time
-      var nbSampleTotal = 0;
-      var countSample = 0;
-      var file = null;
-      var waitingFrame = false;
-      var stopped = true;
-      var videoTrack = null;
-      var audioTrack = null;
-      var outputFile = null;
-      var oneSecondInMicrosecond = 1000000;
+      let nbSampleMax = 30; // nb samples extracted each time
+      let nbSampleTotal = 0;
+      let countSample = 0;
+      let file = null;
+      let waitingFrame = false;
+      let stopped = true;
+      let videoTrack = null;
+      let outputFile = null;
+      let oneSecondInMicrosecond = 1000000;
 
       //---- VIDEO DECODING VARIABLES
-      var videoDuration = 0;
-      var videoDecoder = null;
-      var videoFrames = [];
-      var videoNbSample;
-      var decodedVideoFrameCount = 0;
-      var processingVideo = false;
-      var videoFramerate;
-      var videoW;
-      var videoH;
-
-      //---- AUDIO DECODING VARIABLES
-      var audioDecoder = null;
-      var audioSampleLength = 1024;
-      var audioSamplerate;
-      var audioChannelCount;
-      var audioNbSample;
-      var audioFrames = [];
-      var decodedAudioFrameCount = 0;
-      var leftChannelOptions = {
-        planeIndex: 0,
-        frameOffset: 0,
-        frameCount: audioSampleLength,
-      };
-      var rightChannelOptions = {
-        planeIndex: 1,
-        frameOffset: 0,
-        frameCount: audioSampleLength,
-      };
-      var processingAudio = false;
+      let videoDuration = 0;
+      let videoDecoder = null;
+      let videoFrames = [];
+      let videoNbSample;
+      let decodedVideoFrameCount = 0;
+      let processingVideo = false;
+      let videoFramerate;
+      let videoW;
+      let videoH;
 
       //----- VIDEO ENCODER VARIABLES
-      var videoEncoder = null;
-      var encodingFrameDistance = 5; // difference between last reading frame and last encoding frame
+      let videoEncoder = null;
+      let encodingFrameDistance = 5; // difference between last reading frame and last encoding frame
       // |-> we need to slow down the process in order to avoid a saturation of VideoEncoder
       // |==> when VideoEncoder is saturated by the data we send, the process became much more slower
       // |===> so, I'll pause the video decoding/reading when VideoDecoder progression became too late
 
-      var waitingVideoReading = false;
-      var encodedVideoFrameCount = 0;
-      var encodingVideoTrack = null;
-      var videoFrameDurationInMicrosecond;
-      var encodingVideoScale = 0.5; //we will transcode the video in another size ()
-      var outputW;
-      var outputH;
-      var outputVideoFrame = [];
-      var outputChunks = [];
+      let waitingVideoReading = false;
+      let encodedVideoFrameCount = 0;
+      let encodingVideoTrack = null;
+      let videoFrameDurationInMicrosecond;
+      let encodingVideoScale = 0.5; //we will transcode the video in another size ()
+      let outputW;
+      let outputH;
+      let outputVideoFrame = [];
+      let outputChunks = [];
 
-      //------ AUDIO ENCODING VARIABLES
-      var audioEncoder = null;
-      var waitingAudioReading = false;
-      var encodingAudioTrack = null;
-      var encodedAudioFrameCount = 0;
-
-      var output = document.createElement("canvas");
+      // 1、准备画布
+      let output = document.createElement("canvas");
       output.width = outputW;
       output.height = outputH;
-      var ctx = output.getContext("2d");
+      let ctx = output.getContext("2d");
 
       document.body.appendChild(output);
 
@@ -88,7 +62,6 @@
       videoEl.height = outputH;
       videoEl.controls = true;
       videoEl.autoplay = true;
-      // 1、准备画布
 
       //---- Utility functions  --
 
@@ -98,12 +71,6 @@
             //let trackId = videoTrack.id;
             //let lastSampleUsed = decodedVideoFrameCount-1;
             file.releaseUsedSamples(videoTrack.id, decodedVideoFrameCount - 1);
-          }
-          return;
-        }
-        if (processingAudio) {
-          if (decodedAudioFrameCount > 0) {
-            file.releaseUsedSamples(audioTrack.id, decodedAudioFrameCount - 1);
           }
           return;
         }
@@ -119,23 +86,6 @@
         document.body.appendChild(btn);
 
         processingVideo = false;
-
-        if (audioTrack && handleAudioEncoding) {
-          setupAudioEncoder({
-            codec: audioTrack.codec,
-            sampleRate: audioTrack.audio.sample_rate,
-            numberOfChannels: audioTrack.audio.channel_count,
-            bitrate: audioTrack.bitrate,
-          });
-
-          setupAudioDecoder({
-            codec: audioTrack.codec,
-            sampleRate: audioTrack.audio.sample_rate,
-            numberOfChannels: audioTrack.audio.channel_count,
-          });
-
-          getNextSampleArray();
-        }
       };
 
       let Frame2Stream = async () => {
@@ -147,9 +97,10 @@
 
       let playEncodedVideo = async () => {
         document.body.appendChild(videoEl);
+        console.log(outputFile);
         const buffer = await outputFile.getBuffer();
-        var e = new Blob([buffer]);
-        var blobUrl = window.URL.createObjectURL(e);
+        let e = new Blob([buffer]);
+        let blobUrl = window.URL.createObjectURL(e, { type: "video/mp4" });
         videoEl.src = blobUrl;
 
         // 创建下载按钮
@@ -177,43 +128,17 @@
         console.log("file saved !");
       };
 
-      let onAudioDemuxingComplete = () => {
-        console.log("onAudioDemuxCompleted !");
-        audioDecoder.close();
-      };
-
-      let onAudioEncodingComplete = () => {
-        audioEncoder.close();
-        saveFile();
-      };
-
       let onVideoEncodingComplete = () => {
         console.log("video encoding complete !");
         videoEncoder.close(); //<=== in chrome 93 I must add a timeout in order to close the videoEncoder without error (ok in canary)
 
-        if (!audioTrack || !handleAudioEncoding) saveFile();
+        saveFile();
       };
 
       let continueReading = () => {
         if (processingVideo) {
           readNextFrame();
-          //   waitingVideoReading =
-          //     decodedVideoFrameCount - encodedVideoFrameCount >
-          //     encodingFrameDistance;
-
-          //   if (waitingVideoReading == false) readNextFrame();
-          //   else console.log("waiting videoEncoder");
-
           return;
-        }
-
-        if (processingAudio) {
-          waitingAudioReading =
-            decodedAudioFrameCount - encodedAudioFrameCount >
-            encodingFrameDistance;
-
-          if (waitingAudioReading == false) readNextFrame();
-          else console.log("waiting audioEncoder");
         }
       };
 
@@ -245,31 +170,6 @@
         imageBitmap.close();
       };
 
-      let onAudioFrameReadyToUse = (audioFrame) => {
-        /*
-                        //just an example to expose how to get audio-sample-buffers from AudioData object :
-                        //
-                        //let leftChannel = new Float32Array(audioSampleLength * 4);
-                        //audioFrame.copyTo(leftChannel,leftChannelOptions);
-                        //
-                        //let rightChannel = leftChannel;
-                        //if(audioFrame.numberOfChannels > 1){
-                        //    rightChannel = new Float32Array(audioSampleLength * 4);
-                        //    audioFrame.copyTo(rightChannel,rightChannelOptions);
-                        //}
-
-
-                        */
-
-        audioEncoder.encode(audioFrame);
-        audioFrame.close();
-
-        decodedAudioFrameCount++;
-
-        if (decodedAudioFrameCount == nbSampleTotal) onAudioDemuxingComplete();
-        else readNextFrame();
-      };
-
       let getNextSampleArray = () => {
         // 控制进程数量
         if (
@@ -299,37 +199,18 @@
           }
           return;
         }
-
-        //-----------
-
-        if (processingAudio) {
-          if (audioFrames.length == 0) {
-            if (decodedAudioFrameCount > 0) {
-              if (!waitingFrame) {
-                waitingFrame = true;
-                //console.log("call getNextSampleArray ",decodedAudioFrameCount)
-                getNextSampleArray();
-              }
-            }
-          } else {
-            onAudioFrameReadyToUse(audioFrames.shift());
-          }
-          return;
-        }
       };
 
       //---- setup videoEncoder -----
 
       outputFile = MP4Box.createFile();
 
-      let setupVideoEncoder = (config) => {
-        videoEl.width = outputW;
-        videoEl.height = outputH;
-
+      let handleChunk = (encodedChunk, config) => {
+        // console.log("encodedChunk>>>", encodedChunk);
         let videoEncodingTrackOptions = {
           timescale: oneSecondInMicrosecond,
-          w: outputW,
-          h: outputH,
+          width: outputW,
+          height: outputH,
           nb_samples: videoNbSample,
           avcDecoderConfigRecord: null,
         };
@@ -340,56 +221,42 @@
           cts: 0,
           is_sync: false,
         };
+        if (encodingVideoTrack == null) {
+          videoEncodingTrackOptions.avcDecoderConfigRecord =
+            config.decoderConfig.description;
+          encodingVideoTrack = outputFile.addTrack(videoEncodingTrackOptions);
+        }
+
+        let buffer = new ArrayBuffer(encodedChunk.byteLength);
+        encodedChunk.copyTo(buffer);
+
+        videoEncodingSampleOptions.dts = videoEncodingSampleOptions.cts =
+          encodedChunk.timestamp;
+        videoEncodingSampleOptions.is_sync = encodedChunk.type == "key";
+
+        outputFile.addSample(
+          encodingVideoTrack,
+          buffer,
+          videoEncodingSampleOptions
+        );
+        encodedVideoFrameCount++;
+
+        if (encodedVideoFrameCount == videoNbSample) onVideoEncodingComplete();
+        else if (waitingVideoReading) continueReading();
+      };
+
+      let setupVideoEncoder = (config) => {
+        videoEl.width = outputW;
+        videoEl.height = outputH;
 
         videoEncoder = new VideoEncoder({
-          output: (encodedChunk, config) => {
-            if (encodingVideoTrack == null) {
-              videoEncodingTrackOptions.avcDecoderConfigRecord =
-                config.decoderConfig.description;
-              encodingVideoTrack = outputFile.addTrack(
-                videoEncodingTrackOptions
-              );
-            }
-
-            let buffer = new ArrayBuffer(encodedChunk.byteLength);
-            encodedChunk.copyTo(buffer);
-
-            videoEncodingSampleOptions.dts = videoEncodingSampleOptions.cts =
-              encodedChunk.timestamp;
-            videoEncodingSampleOptions.is_sync = encodedChunk.type == "key";
-
-            outputFile.addSample(
-              encodingVideoTrack,
-              buffer,
-              videoEncodingSampleOptions
-            );
-            encodedVideoFrameCount++;
-
-            if (encodedVideoFrameCount == videoNbSample)
-              onVideoEncodingComplete();
-            else if (waitingVideoReading) continueReading();
-          },
+          output: handleChunk,
           error: (err) => {
             console.log("VideoEncoder error : ", err);
           },
         });
 
         videoEncoder.configure(config);
-      };
-
-      //--- setup audioEncoder ------
-
-      let setupAudioEncoder = (config) => {
-        audioEncoder = new window["AudioEncoder"]({
-          output: (encodedChunk, config) => {
-            if (config) console.log("AudioEncoder config ", config);
-          },
-          error: (err) => {
-            console.log("AudioEncoder.error : ", err);
-          },
-        });
-
-        audioEncoder.configure(config);
       };
 
       //---- setup videoDecoder -----
@@ -409,9 +276,25 @@
         throw new Error("avcC, hvcC, vpcC, or av1C box not found");
       };
 
-      let setupVideoDecoder = (config) => {
+      let handleFrame = (videoFrame) => {
+        // console.log("videoFrame", videoFrame);
         let timeout = null;
+        createImageBitmap(videoFrame).then((img) => {
+          videoFrames.push(img);
+          videoFrame.close();
+          freeMemory();
 
+          if (timeout) clearTimeout(timeout);
+          timeout = setTimeout(() => {
+            if (waitingFrame) {
+              waitingFrame = false;
+              continueReading();
+            }
+          }, 15);
+        });
+      };
+
+      let setupVideoDecoder = (config) => {
         processingVideo = true;
         waitingFrame = true;
         countSample = 0;
@@ -421,21 +304,7 @@
         output.height = outputH;
 
         videoDecoder = new VideoDecoder({
-          output: (videoFrame) => {
-            createImageBitmap(videoFrame).then((img) => {
-              videoFrames.push(img);
-              videoFrame.close();
-              freeMemory();
-
-              if (timeout) clearTimeout(timeout);
-              timeout = setTimeout(() => {
-                if (waitingFrame) {
-                  waitingFrame = false;
-                  continueReading();
-                }
-              }, 15);
-            });
-          },
+          output: handleFrame,
           error: (e) => {
             console.log("webcodec.VideoDecoder error : ", e);
           },
@@ -446,42 +315,6 @@
           nbSamples: nbSampleMax,
         });
       };
-      //----- setup AudioDecoder ---------
-
-      let setupAudioDecoder = (config) => {
-        let timeout = null;
-        countSample = 0;
-        processingAudio = true;
-        waitingFrame = true;
-        nbSampleTotal = audioTrack.nb_samples;
-        // console.log("audio nb sample total = ", nbSampleTotal);
-
-        audioDecoder = new window["AudioDecoder"]({
-          output: (audioFrame) => {
-            //console.log("audioFrame = ",audioFrame);
-
-            audioFrames.push(audioFrame);
-
-            if (timeout) clearTimeout(timeout);
-            timeout = setTimeout(() => {
-              if (waitingFrame) {
-                waitingFrame = false;
-                readNextFrame();
-              }
-            }, 15);
-          },
-          error: (err) => {
-            console.log("WebCodec.AudioDecoder error : ", err);
-          },
-        });
-
-        audioDecoder.configure(config);
-
-        file.setExtractionOptions(audioTrack.id, null, {
-          nbSamples: nbSampleMax,
-        });
-      };
-
       //----- setup mp4box and instanciate videoDecoder & videoEncoder ------
 
       file = MP4Box.createFile();
@@ -496,14 +329,6 @@
       file.onReady = (info) => {
         muxStarted = true;
         videoTrack = info.videoTracks[0];
-        audioTrack = info.audioTracks[0];
-        console.log("audioTrack ", audioTrack);
-
-        if (audioTrack) {
-          audioSamplerate = audioTrack.audio.sample_rate;
-          audioChannelCount = audioTrack.audio.channel_count;
-          audioNbSample = audioTrack.nb_samples;
-        }
         // nb_samples: the number of track Samples(i.e. frames)
         videoNbSample = videoTrack.nb_samples;
         videoDuration = (info.duration / info.timescale) * 1000;
@@ -524,18 +349,19 @@
         outputW = videoW * encodingVideoScale;
         outputH = videoH * encodingVideoScale;
 
-        console.log("videoFramerate ", videoTrack.codec);
-
         setupVideoEncoder({
+          // 编码格式
           codec: "avc1.4D0032",
           width: outputW,
           height: outputH,
           hardwareAcceleration: "prefer-hardware",
+          //  帧率
           framerate: videoFramerate,
+          // 比特率
           bitrate: 15000000,
           avc: { format: "avc" },
         });
-
+        console.log("videoTrack.codec>>>", videoTrack.codec);
         setupVideoDecoder({
           // Browser doesn't support parsing full vp8 codec (eg: `vp08.00.41.08`),
           // they only support `vp8`.
@@ -583,36 +409,6 @@
           }
 
           return;
-        }
-
-        //-----------
-
-        if (audioTrack.id == trackId) {
-          //console.log("get audio sample")
-
-          stopped = true;
-          file.stop();
-          countSample += samples.length;
-
-          //console.log("onSample ",countSample+" VS "+nbSampleTotal)
-
-          for (const sample of samples) {
-            const type = sample.is_sync ? "key" : "delta";
-
-            const chunk = new window["EncodedAudioChunk"]({
-              type: type,
-              timestamp: sample.cts,
-              duration: sample.duration,
-              data: sample.data,
-              offset: sample.offset,
-            });
-
-            audioDecoder.decode(chunk);
-          }
-
-          if (countSample == nbSampleTotal) {
-            audioDecoder.flush();
-          }
         }
       };
 
