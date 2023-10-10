@@ -1,0 +1,56 @@
+<html>
+  <head>
+    <script src="./public/assets/ffmpeg.js"></script>
+    <script src="./public/assets/utils.js"></script>
+  </head>
+  <body>
+    <h1>Upload a video to transcode to mp4 (x264) and play!</h1>
+    <video id="output-video" controls></video><br />
+    <input type="file" id="uploader" />
+    <p id="message"></p>
+    <script>
+      const { fetchFile } = FFmpegUtil;
+      const { FFmpeg } = FFmpegWASM;
+      let ffmpeg = null;
+
+      const transcode = async ({ target: { files } }) => {
+        const message = document.getElementById("message");
+        if (ffmpeg === null) {
+          ffmpeg = new FFmpeg();
+          ffmpeg.on("log", ({ message }) => {
+            // console.log(message);
+          });
+          ffmpeg.on("progress", ({ progress, time }) => {
+            message.innerHTML = `${progress * 100} %, time: ${
+              time / 1000000
+            } s`;
+          });
+          console.time("wasm load");
+          await ffmpeg.load({
+            coreURL: "/demo/public/assets/ffmpeg-core.js",
+          })
+          console.timeEnd("wasm load");
+        }
+        const { name } = files[0];
+        await ffmpeg.writeFile(name, await fetchFile(files[0]));
+        message.innerHTML = "Start transcoding";
+        console.time("transcode");
+        await ffmpeg.exec([
+          "-i",
+          name,
+          "-an",
+          "output.mp4",
+        ]);
+        console.timeEnd("transcode");
+        message.innerHTML = "Complete transcoding";
+        const data = await ffmpeg.readFile("output.mp4");
+        const video = document.getElementById("output-video");
+        video.src = URL.createObjectURL(
+          new Blob([data.buffer], { type: "video/mp4" })
+        );
+      };
+      const elm = document.getElementById("uploader");
+      elm.addEventListener("change", transcode);
+    </script>
+  </body>
+</html>

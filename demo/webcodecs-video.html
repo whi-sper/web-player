@@ -4,9 +4,11 @@
   </head>
   <body>
     <h1>Webcodecs API编解码demo</h1>
+    <video id="webcodecs-output-video" controls></video><br />
+    <input type="file" id="uploader" />
     <script>
-      let url =
-        "https://xy-mono-dev.oss-cn-hangzhou.aliyuncs.com/feedback/HEVC.mp4";
+      let url = "/public/video/hd_265.mp4";
+      // ("https://xy-mono-dev.oss-cn-hangzhou.aliyuncs.com/feedback/HEVC.mp4");
 
       let muxStarted = false;
 
@@ -55,13 +57,18 @@
       output.height = outputH;
       let ctx = output.getContext("2d");
 
-      document.body.appendChild(output);
+      // document.body.appendChild(output);
 
-      let videoEl = document.createElement("video");
-      videoEl.width = outputW;
-      videoEl.height = outputH;
+      let videoEl = document.getElementById("webcodecs-output-video");
+      // videoEl.width = outputW;
+      // videoEl.height = outputH;
       videoEl.controls = true;
       videoEl.autoplay = true;
+      const elm = document.getElementById("uploader");
+      elm.addEventListener("change", ({ target: { files } }) =>
+        loadFile(files[0])
+      );
+      // document.body.appendChild(videoEl);
 
       //---- Utility functions  --
 
@@ -77,13 +84,12 @@
       };
 
       let onVideoDemuxingComplete = () => {
-        console.log("video demux complete");
         videoDecoder.close();
 
-        const btn = document.createElement("button");
-        btn.textContent = "编码成MP4";
-        btn.onclick = Frame2Stream;
-        document.body.appendChild(btn);
+        // const btn = document.createElement("button");
+        // btn.textContent = "编码成MP4";
+        // btn.onclick = Frame2Stream;
+        // document.body.appendChild(btn);
 
         processingVideo = false;
       };
@@ -96,15 +102,16 @@
       };
 
       let playEncodedVideo = async () => {
-        document.body.appendChild(videoEl);
-        console.log(outputFile);
         const buffer = await outputFile.getBuffer();
-        let e = new Blob([buffer]);
-        let blobUrl = window.URL.createObjectURL(e, { type: "video/mp4" });
-        videoEl.src = blobUrl;
+        // let e = new Blob([buffer]);
+        // let blobUrl = window.URL.createObjectURL(e, { type: "video/mp4" });
+        // videoEl.src = blobUrl;
+        videoEl.src = URL.createObjectURL(
+          new Blob([buffer], { type: "video/mp4" })
+        );
 
         // 创建下载按钮
-        document.body.appendChild(createDownloadBtn(blobUrl));
+        // document.body.appendChild(createDownloadBtn(blobUrl));
       };
 
       let createDownloadBtn = (url) => {
@@ -125,11 +132,10 @@
         // 直接输出
         // outputFile.save("test.mp4");
         await playEncodedVideo();
-        console.log("file saved !");
       };
 
       let onVideoEncodingComplete = () => {
-        console.log("video encoding complete !");
+        console.timeEnd("transcode time");
         videoEncoder.close(); //<=== in chrome 93 I must add a timeout in order to close the videoEncoder without error (ok in canary)
 
         saveFile();
@@ -148,16 +154,15 @@
           resizeHeight: outputH,
           resizeQuality: "high",
         }).then((bmp) => {
-          ctx.drawImage(bmp, 0, 0);
+          // ctx.drawImage(bmp, 0, 0);
 
           let timestamp =
             videoFrameDurationInMicrosecond * decodedVideoFrameCount;
-          //   console.log(timestamp);
 
           let videoFrame = new VideoFrame(bmp, { timestamp: timestamp });
-          outputVideoFrame.push(videoFrame);
-          //   videoEncoder.encode(videoFrame);
-          //   videoFrame.close();
+          // outputVideoFrame.push(videoFrame);
+          videoEncoder.encode(videoFrame);
+          videoFrame.close();
           bmp.close();
 
           decodedVideoFrameCount++;
@@ -190,7 +195,6 @@
             if (decodedVideoFrameCount > 0) {
               if (!waitingFrame) {
                 waitingFrame = true;
-                //console.log("call getNextSampleArray ",decodedVideoFrameCount)
                 getNextSampleArray();
               }
             }
@@ -206,7 +210,6 @@
       outputFile = MP4Box.createFile();
 
       let handleChunk = (encodedChunk, config) => {
-        // console.log("encodedChunk>>>", encodedChunk);
         let videoEncodingTrackOptions = {
           timescale: oneSecondInMicrosecond,
           width: outputW,
@@ -246,8 +249,8 @@
       };
 
       let setupVideoEncoder = (config) => {
-        videoEl.width = outputW;
-        videoEl.height = outputH;
+        // videoEl.width = outputW;
+        // videoEl.height = outputH;
 
         videoEncoder = new VideoEncoder({
           output: handleChunk,
@@ -277,7 +280,6 @@
       };
 
       let handleFrame = (videoFrame) => {
-        // console.log("videoFrame", videoFrame);
         let timeout = null;
         createImageBitmap(videoFrame).then((img) => {
           videoFrames.push(img);
@@ -327,6 +329,7 @@
         console.warn("MP4Box file error => ", e);
       };
       file.onReady = (info) => {
+        console.time("transcode time");
         muxStarted = true;
         videoTrack = info.videoTracks[0];
         // nb_samples: the number of track Samples(i.e. frames)
@@ -348,20 +351,18 @@
 
         outputW = videoW * encodingVideoScale;
         outputH = videoH * encodingVideoScale;
-
         setupVideoEncoder({
           // 编码格式
           codec: "avc1.4D0032",
-          width: outputW,
-          height: outputH,
+          width: videoW,
+          height: videoH,
           hardwareAcceleration: "prefer-hardware",
           //  帧率
           framerate: videoFramerate,
           // 比特率
-          bitrate: 15000000,
-          avc: { format: "avc" },
+          // bitrate: 15000000,
+          // avc: { format: "avc" },
         });
-        console.log("videoTrack.codec>>>", videoTrack.codec);
         setupVideoDecoder({
           // Browser doesn't support parsing full vp8 codec (eg: `vp08.00.41.08`),
           // they only support `vp8`.
@@ -386,7 +387,6 @@
 
           countSample += samples.length;
 
-          //console.log("onSample ",countSample+" VS "+nbSampleTotal)
 
           for (const sample of samples) {
             // is it a keyframe
@@ -413,49 +413,68 @@
       };
 
       let loadFile = (url) => {
-        fetch(url).then((response) => {
-          //we fill our Mp4BoxFile with the data of our video file
-
+        if (url instanceof File || url instanceof Blob) {
           let offset = 0;
-          let buf;
-          let reader = response.body.getReader();
+          let reader = new FileReader();
 
-          let push = () => {
-            return (
-              reader
-                .read()
-                // done: true if the stream has already given you all its data.
-                // value: some data(the chunk).  Always undefined when done is true.
-                .then(({ done, value }) => {
-                  if (done == true) {
-                    file.flush(); //-> will call file.onReady
-                    return;
-                  }
+          reader.onload = async (event) => {
+            const buffer = event.target.result;
+            buffer.fileStart = offset;
+            offset += buffer.byteLength;
+            file.appendBuffer(buffer);
 
-                  buf = value.buffer;
-                  buf.fileStart = offset;
-                  offset += buf.byteLength;
-                  file.appendBuffer(buf);
-                  // read some more, and call this function again.
-                  push();
-                })
-                .catch((e) => {
-                  console.log("reader error ", e);
-                })
-            );
+            // 处理完文件后，您可以在这里执行任何后续操作
+            // 例如调用其他函数来处理文件
+
+            // 最后，您可以在这里调用 file.flush() 来完成处理
+            file.flush(); // 将调用 file.onReady
           };
-          push();
-        });
+          reader.readAsArrayBuffer(url);
+        }
+        if (url instanceof URL) {
+          fetch(url).then((response) => {
+            //we fill our Mp4BoxFile with the data of our video file
+
+            let offset = 0;
+            let buf;
+            let reader = response.body.getReader();
+
+            let push = () => {
+              return (
+                reader
+                  .read()
+                  // done: true if the stream has already given you all its data.
+                  // value: some data(the chunk).  Always undefined when done is true.
+                  .then(({ done, value }) => {
+                    if (done == true) {
+                      file.flush(); //-> will call file.onReady
+                      return;
+                    }
+
+                    buf = value.buffer;
+                    buf.fileStart = offset;
+                    offset += buf.byteLength;
+                    file.appendBuffer(buf);
+                    // read some more, and call this function again.
+                    push();
+                  })
+                  .catch((e) => {
+                    console.log("reader error ", e);
+                  })
+              );
+            };
+            push();
+          });
+        }
       };
 
       //--------------------------
 
       let onVideoReadyToPlay = () => {
-        console.log("videoReadyToPlay");
         getNextSampleArray();
       };
 
-      loadFile(url);
+      // loadFile(url);
     </script>
   </body>
 </html>
