@@ -345,7 +345,7 @@
         videoFrameDurationInMicrosecond =
           oneSecondInMicrosecond / videoFramerate;
         //|-> using Math.ceil doesn't seem to be a good idea, I'll see that later...
-
+        console.log("videoTrack", videoTrack);
         videoW = videoTrack.track_width;
         videoH = videoTrack.track_height;
 
@@ -360,7 +360,7 @@
           //  帧率
           framerate: videoFramerate,
           // 比特率
-          // bitrate: 15000000,
+          bitrate: videoTrack.bitrate,
           // avc: { format: "avc" },
         });
         setupVideoDecoder({
@@ -386,7 +386,6 @@
           file.stop();
 
           countSample += samples.length;
-
 
           for (const sample of samples) {
             // is it a keyframe
