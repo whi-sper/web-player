@@ -10,5 +10,7 @@ export const videoData: PlayerOption[] = [
     src: "https://xy-ai-video.oss-cn-hangzhou.aliyuncs.com/asset/Sintel.mp4",
     width: 1920,
     height: 1080,
+    startTime: 0,
+    duration: 10,
   },
 ];

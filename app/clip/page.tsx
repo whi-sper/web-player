@@ -8,7 +8,7 @@ const Page = () => {
     <div className={styles.clip}>
       <CanvasPlayer />
 
-      <TrackContainer />
+      {/* <TrackContainer /> */}
     </div>
   );
 };

@@ -22,3 +22,4 @@ export const writeFileVideo = async (
 export function isVideo(type: string) {
   return type === "video";
 }
+

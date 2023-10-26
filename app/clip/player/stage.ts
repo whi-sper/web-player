@@ -2,6 +2,7 @@ import EE from "eventemitter3";
 import Manager from "./manager";
 import { isVideo, writeFileVideo } from "./utils/index";
 import type FFManager from "./utils/ffmpegManager";
+import Ticker from "./ticker";
 
 type DataType = "video" | "audio" | "text" | "image" | "effect" | "filter";
 export interface PlayerOption {
@@ -12,6 +13,8 @@ export interface PlayerOption {
   main?: boolean;
   width: number;
   height: number;
+  startTime: number;
+  duration: number;
 }
 
 export default class CanvasPlayer extends EE {
@@ -28,6 +31,14 @@ export default class CanvasPlayer extends EE {
     height: number;
   };
 
+  #ticker: Ticker | null = null;
+  #lastDate = 0;
+  // 默认30
+  #fps = 30;
+
+  #currentTime: number = 0;
+  #paused: boolean = true;
+
   #manager: Manager = new Manager();
 
   loading: boolean = true;
@@ -42,8 +53,7 @@ export default class CanvasPlayer extends EE {
     this.stage = options.stage;
     this.#ffmpeg = options.ffmpeg;
     this.#stageSize = options.stageSize;
-    console.log("this.#stageSize", this.#stageSize);
-
+    this.#initTicker();
     this.#initWatch();
   }
 
@@ -72,7 +82,6 @@ export default class CanvasPlayer extends EE {
 
   async sourceHandler() {
     for (const d of this.#data) {
-      console.log("d", d);
       switch (d.type) {
         case "video":
           await writeFileVideo(d, this.#ffmpeg);
@@ -99,26 +108,17 @@ export default class CanvasPlayer extends EE {
 
   #drawToRenderCanvas(playerItem: PlayerOption) {
     return new Promise((resolve) => {
-      const {
-        sourceWidth,
-        sourceHeight,
-        drawL,
-        drawT,
-        drawW,
-        drawH,
-        diffW,
-        diffH,
-      } = this.#computedRect(playerItem, this.#stageSize);
+      const { sourceWidth, sourceHeight, drawW, drawH, diffW, diffH } =
+        this.#computedRect(playerItem, this.#stageSize);
       // TODO 当前帧在预览范围内再
       const { type, name } = playerItem;
       if (isVideo(type)) {
-        const frame = 1; // 默认展示首帧
+        const frameIndex = Math.round(
+          this.time2Frame(this.#currentTime, playerItem)
+        );
+        const frame = Math.max(frameIndex, 1); // 默认展示首帧
         const blobFrame = this.#ffmpeg.getFrame(name, frame);
-        const blobFrame2 = this.#ffmpeg.getFrame(name, 100);
-        const blobFrame3 = this.#ffmpeg.getFrame(name, 200);
-        const blobFrame4 = this.#ffmpeg.getFrame(name, 300);
-        console.log("blobframe", blobFrame2, blobFrame3, blobFrame4);
-        createImageBitmap(blobFrame4 as Blob).then((imageBitmap) => {
+        createImageBitmap(blobFrame as Blob).then((imageBitmap) => {
           this.#renderContext?.drawImage(
             imageBitmap,
             0,
@@ -130,18 +130,90 @@ export default class CanvasPlayer extends EE {
             drawW,
             drawH
           );
-          console.log(
-            sourceWidth,
-            sourceHeight,
-            diffW / 2,
-            diffH / 2,
-            drawW,
-            drawH
-          );
           resolve(true);
         });
       }
     });
+  }
+  /**
+   * 初始化 Ticker
+   */
+  #initTicker() {
+    this.#ticker = new Ticker(
+      (date) => {
+        this.#_tick((date - this.#lastDate) / 1000 + this.#currentTime);
+
+        this.#lastDate = date;
+      },
+      {
+        FPS: this.#fps,
+      }
+    );
+  }
+
+  #_tick(time: number) {
+    time = Math.min(time, this.duration);
+    this.#currentTime = time;
+
+    this.emit("timeupdate", time);
+
+    // 到最后一秒 则暂停
+    if (time === this.duration) {
+      this.#paused = true;
+      this.#_pauseTicker();
+
+      this.emit("pause");
+    }
+  }
+
+  #_pauseTicker() {
+    this.#ticker?.stop();
+  }
+
+  #_resumeTicker() {
+    this.#lastDate = Date.now();
+    this.#ticker?.start();
+  }
+
+  public play() {
+    if (!this.#paused) return;
+
+    // 如果在结尾处1帧执行,则跳到开头
+    if (this.currentTime + 0.05 >= this.duration) {
+      this.currentTime = 0;
+    }
+
+    this.#paused = false;
+    console.log("play>>>>");
+    this.#_resumeTicker();
+  }
+
+  public pause() {
+    if (this.#paused) return;
+
+    this.#paused = true;
+    this.#_pauseTicker();
+
+    this.emit("pause");
+  }
+
+  /**
+   * 获取当前时间
+   */
+  public get currentTime() {
+    return this.#currentTime;
+  }
+
+  /**
+   * 设置当前时间
+   * @param time
+   */
+  public set currentTime(time: number) {
+    this.#currentTime = time;
+    this.#lastDate = Date.now();
+    console.log("currentTime>>>", time);
+    this.#drawCanvas();
+    this.emit("timeupdate", time);
   }
 
   async #drawToPlayerCanvas() {
@@ -218,5 +290,24 @@ export default class CanvasPlayer extends EE {
 
   set data(data: PlayerOption[]) {
     this.#data = data;
+  }
+
+  get duration() {
+    const lastObject = this.#data.reduce(
+      (max, current) =>
+        current.startTime + current.duration > max.startTime + max.duration
+          ? current
+          : max,
+      this.#data[0]
+    );
+
+    return lastObject.duration + lastObject.startTime;
+  }
+
+  time2Frame(currentTime: number, playerItem: PlayerOption) {
+    // 假设fps为30
+
+    const { startTime, duration } = playerItem;
+    return ((currentTime - startTime) / duration) * duration * this.#fps;
   }
 }

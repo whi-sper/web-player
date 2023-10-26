@@ -1,13 +1,27 @@
-.player {
-  height: 50%;
+.player-container {
+  // height: 50%;
   position: relative;
-
-  canvas,
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   .loading {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .controller {
+    width: 800px;
+    display: flex;
+    align-items: center;
+
+    .play {
+      svg {
+        font-size: 60px;
+        margin-right: 50px;
+      }
+    }
   }
 }
