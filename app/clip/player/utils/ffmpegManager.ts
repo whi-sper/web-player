@@ -393,7 +393,9 @@ class FFManager extends EE {
   }
   // 获取波形
   getWavePng(sourceName: string) {
-    return this.getFileUrl(this.pathConfig.wavePath, sourceName, "png");
+    if (this.fileExist(this.pathConfig.wavePath, sourceName)) {
+      return this.getFileUrl(this.pathConfig.wavePath, sourceName, "png");
+    }
   }
   // 获取音频
   async getAudio(trackList: TrackItem[], trackAttrMap: Record<string, any>) {

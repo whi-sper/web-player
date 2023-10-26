@@ -31,12 +31,18 @@ export default class CanvasPlayer extends EE {
   #manager: Manager = new Manager();
 
   loading: boolean = true;
+  loadingChangedCallback: ((loading: boolean) => void) | null = null;
 
-  constructor(options: { stage: HTMLCanvasElement; ffmpeg: FFManager }) {
+  constructor(options: {
+    stage: HTMLCanvasElement;
+    ffmpeg: FFManager;
+    stageSize: { width: number; height: number };
+  }) {
     super();
     this.stage = options.stage;
     this.#ffmpeg = options.ffmpeg;
-    this.#stageSize = { width: this.stage.width, height: this.stage.height };
+    this.#stageSize = options.stageSize;
+    console.log("this.#stageSize", this.#stageSize);
 
     this.#initWatch();
   }
@@ -44,8 +50,10 @@ export default class CanvasPlayer extends EE {
   #initWatch() {
     this.stageContext = this.stage!.getContext("2d");
     this.#renderContext = this.#renderPlayer.getContext("2d");
-    this.#renderPlayer.width = this.stage.width;
-    this.#renderPlayer.height = this.stage.height;
+    this.stage.width = this.#stageSize.width;
+    this.stage.height = this.#stageSize.height;
+    this.#renderPlayer.width = this.#stageSize.width;
+    this.#renderPlayer.height = this.#stageSize.height;
     this.#initPlayer();
   }
 
@@ -55,6 +63,10 @@ export default class CanvasPlayer extends EE {
       await this.sourceHandler();
       this.#drawCanvas();
       this.loading = false;
+      // Notify the callback that the loading state has changed
+      if (this.loadingChangedCallback) {
+        this.loadingChangedCallback(this.loading);
+      }
     });
   }
 
@@ -87,22 +99,42 @@ export default class CanvasPlayer extends EE {
 
   #drawToRenderCanvas(playerItem: PlayerOption) {
     return new Promise((resolve) => {
-      const { sourceWidth, sourceHeight, drawL, drawT, drawW, drawH } =
-        this.#computedRect(playerItem, this.#stageSize);
+      const {
+        sourceWidth,
+        sourceHeight,
+        drawL,
+        drawT,
+        drawW,
+        drawH,
+        diffW,
+        diffH,
+      } = this.#computedRect(playerItem, this.#stageSize);
       // TODO 当前帧在预览范围内再
       const { type, name } = playerItem;
       if (isVideo(type)) {
         const frame = 1; // 默认展示首帧
         const blobFrame = this.#ffmpeg.getFrame(name, frame);
-        createImageBitmap(blobFrame as Blob).then((imageBitmap) => {
+        const blobFrame2 = this.#ffmpeg.getFrame(name, 100);
+        const blobFrame3 = this.#ffmpeg.getFrame(name, 200);
+        const blobFrame4 = this.#ffmpeg.getFrame(name, 300);
+        console.log("blobframe", blobFrame2, blobFrame3, blobFrame4);
+        createImageBitmap(blobFrame4 as Blob).then((imageBitmap) => {
           this.#renderContext?.drawImage(
             imageBitmap,
             0,
             0,
             sourceWidth,
             sourceHeight,
-            drawL,
-            drawT,
+            diffW / 2,
+            diffH / 2,
+            drawW,
+            drawH
+          );
+          console.log(
+            sourceWidth,
+            sourceHeight,
+            diffW / 2,
+            diffH / 2,
             drawW,
             drawH
           );
@@ -118,8 +150,8 @@ export default class CanvasPlayer extends EE {
         this.#renderPlayer,
         0,
         0,
-        this.#stageSize.width,
-        this.#stageSize.height,
+        this.#renderPlayer.width,
+        this.#renderPlayer.height,
         0,
         0,
         this.#stageSize.width,
@@ -133,6 +165,7 @@ export default class CanvasPlayer extends EE {
     taskItem: PlayerOption,
     canvasSize: { width: number; height: number }
   ) {
+    // @ TODO 一些位置信息 ，缩放 偏移量等
     const { width, height, type } = taskItem;
     const { width: playerW, height: playerH } = canvasSize;
     let defaultW = playerW;
