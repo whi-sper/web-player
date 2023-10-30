@@ -225,6 +225,12 @@ class FFManager extends EE {
       trackList,
       trackAttrMap
     );
+    console.log(
+      "this.audioCache>>>>",
+      this.audioCache,
+      commands,
+      commands.join("")
+    );
     if (this.audioCache.indexOf(commands.join("")) > -1) return false;
     this.audioCache = [commands.join("")];
     if (this.fileExist(this.pathConfig.audioPath, fileName))
@@ -241,6 +247,8 @@ class FFManager extends EE {
       format
     );
     if (force || !this.fileExist(this.pathConfig.resourcePath, audioName)) {
+      console.log("commands", commands);
+      // ['-v', 'quiet', '-i', '/resource/bigbuckbunny.mp4', '-acodec', 'copy', '-vn', '/resource/bigbuckbunny_A.aac']
       await this.run(commands);
     }
     return { audioPath, audioName };
@@ -400,14 +408,16 @@ class FFManager extends EE {
   // 获取音频
   async getAudio(trackList: TrackItem[], trackAttrMap: Record<string, any>) {
     const fileName = `audio.mp3`;
-    const filePath = `${this.pathConfig.audioPath}/${fileName}`;
+    const filePath = `${this.pathConfig.audioPath}${fileName}`;
+    console.log("filePath>>>", filePath);
     let start = 0;
     let end = 0;
     trackList.forEach((trackItem) => {
-      start = Math.min(trackItem.start, start);
-      end = Math.max(trackItem.end, end);
+      start = Math.min(trackItem?.start, start);
+      end = Math.max(trackItem?.end, end);
     });
     await this.mergeAudio(start, trackList, trackAttrMap, fileName, filePath);
+    this.fileExist(this.pathConfig.audioPath, fileName);
     if (!this.fileExist(this.pathConfig.audioPath, fileName)) {
       return {
         start,

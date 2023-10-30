@@ -10,6 +10,7 @@ import styles from "./index.module.scss";
 import { videoData } from "./data";
 
 const CanvasPlayer = () => {
+  const _time = useRef<number>(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [player, setPlayer] = useState<Player>();
   const [loading, setLoading] = useState<boolean>(true);
@@ -20,9 +21,9 @@ const CanvasPlayer = () => {
     setPlaying(false);
   });
   player?.on("timeupdate", (time: number) => {
+    _time.current = time;
     setCurrentTime(time);
   });
-
 
   useEffect(() => {
     const ffmpeg = new FFmpegManager();
@@ -55,16 +56,23 @@ const CanvasPlayer = () => {
     if (playing) {
       player.play();
     } else {
+      console.log(">>>>>>pause");
       player.pause();
     }
-  }, [player, playing, currentTime, loading]);
+  }, [player, playing, loading]);
 
-  useEffect(()=>{
+  useEffect(() => {
     if (!player || loading) {
       return;
     }
-    player.currentTime = currentTime;
-  },[currentTime, loading, player])
+    // seek 还是正常播放
+    if (_time.current !== currentTime) {
+      // player.currentTime = currentTime;
+      player.render(currentTime, true);
+    } else {
+      player.render(currentTime, false);
+    }
+  }, [currentTime, loading, player]);
 
   const handleChange = (e: any) => {
     const { value } = e.target;

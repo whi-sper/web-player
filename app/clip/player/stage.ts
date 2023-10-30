@@ -3,6 +3,7 @@ import Manager from "./manager";
 import { isVideo, writeFileVideo } from "./utils/index";
 import type FFManager from "./utils/ffmpegManager";
 import Ticker from "./ticker";
+import AudioObject from "./audio";
 
 type DataType = "video" | "audio" | "text" | "image" | "effect" | "filter";
 export interface PlayerOption {
@@ -40,6 +41,7 @@ export default class CanvasPlayer extends EE {
   #paused: boolean = true;
 
   #manager: Manager = new Manager();
+  #audios: AudioObject[] = [];
 
   loading: boolean = true;
   loadingChangedCallback: ((loading: boolean) => void) | null = null;
@@ -53,8 +55,8 @@ export default class CanvasPlayer extends EE {
     this.stage = options.stage;
     this.#ffmpeg = options.ffmpeg;
     this.#stageSize = options.stageSize;
-    this.#initTicker();
     this.#initWatch();
+    this.#initTicker();
   }
 
   #initWatch() {
@@ -68,6 +70,8 @@ export default class CanvasPlayer extends EE {
   }
 
   async #initPlayer() {
+    // @TODO 初始化时销毁所有的object，这里暂时只有音频
+    this.#audios.forEach((a) => a.destroy());
     this.loading = true;
     this.#ffmpeg.on("ffmpeg-loaded", async () => {
       await this.sourceHandler();
@@ -85,12 +89,32 @@ export default class CanvasPlayer extends EE {
       switch (d.type) {
         case "video":
           await writeFileVideo(d, this.#ffmpeg);
+          const { start, end, audioUrl } = await this.#ffmpeg.getAudio(
+            [
+              {
+                ...d,
+                start: d.startTime,
+                end: d.startTime + d.duration,
+              } as any,
+            ],
+            []
+          );
+          this.#audios.push(
+            new AudioObject(this, {
+              startTime: start,
+              duration: end - start,
+              src: audioUrl,
+              volume: 0.1,
+              loop: false,
+            })
+          );
       }
     }
   }
 
-  async #drawCanvas() {
+  async #drawCanvas(force: boolean = false) {
     const videoList: Array<any> = [];
+    const audioList: Array<any> = [];
     this.#data.forEach((d) => {
       switch (d.type) {
         case "video":
@@ -98,11 +122,19 @@ export default class CanvasPlayer extends EE {
       }
     });
 
+    this.#audios.forEach((a) => {
+      audioList.push(() => this.#audioPlay(a, force));
+    });
+
     this.clearCanvas();
     await videoList.reduce(
       (chain, nextPromise) => chain.then(() => nextPromise()),
       Promise.resolve()
     ); // 顺序绘制，保证视频在底部
+    await audioList.reduce(
+      (chain, nextPromise) => chain.then(() => nextPromise()),
+      Promise.resolve()
+    );
     await this.#drawToPlayerCanvas();
   }
 
@@ -135,6 +167,13 @@ export default class CanvasPlayer extends EE {
       }
     });
   }
+
+  #audioPlay(audio: AudioObject, force: boolean = false) {
+    return new Promise((resolve) => {
+      audio._render(this.#currentTime, force);
+      resolve(true);
+    });
+  }
   /**
    * 初始化 Ticker
    */
@@ -142,7 +181,6 @@ export default class CanvasPlayer extends EE {
     this.#ticker = new Ticker(
       (date) => {
         this.#_tick((date - this.#lastDate) / 1000 + this.#currentTime);
-
         this.#lastDate = date;
       },
       {
@@ -184,7 +222,6 @@ export default class CanvasPlayer extends EE {
     }
 
     this.#paused = false;
-    console.log("play>>>>");
     this.#_resumeTicker();
   }
 
@@ -195,6 +232,10 @@ export default class CanvasPlayer extends EE {
     this.#_pauseTicker();
 
     this.emit("pause");
+  }
+
+  public get paused() {
+    return this.#paused;
   }
 
   /**
@@ -212,7 +253,14 @@ export default class CanvasPlayer extends EE {
     this.#currentTime = time;
     this.#lastDate = Date.now();
     console.log("currentTime>>>", time);
-    this.#drawCanvas();
+    this.#drawCanvas(true);
+    this.emit("timeupdate", time);
+  }
+
+  public render(time: number, force: boolean) {
+    this.#currentTime = time;
+    this.#lastDate = Date.now();
+    this.#drawCanvas(force);
     this.emit("timeupdate", time);
   }
 
@@ -309,5 +357,14 @@ export default class CanvasPlayer extends EE {
 
     const { startTime, duration } = playerItem;
     return ((currentTime - startTime) / duration) * duration * this.#fps;
+  }
+
+  /**
+   * 元素销毁
+   */
+  public destroy() {
+    this.data.forEach((d) => {
+      // d?.destroy();
+    });
   }
 }

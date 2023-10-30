@@ -9,6 +9,7 @@ export class Command {
   // 音视频分离
   splitAudio(path: string, videoName: string, format: string) {
     const audioPath = Command.genVideoAAC(path, videoName);
+    console.log(">>>>splitAudio", audioPath);
     const videoPath = `${path}${videoName}.${format}`;
     return {
       commands: [
@@ -37,27 +38,34 @@ export class Command {
     const filters: string[] = [];
     const filterSort: string[] = [];
     const { resourcePath, audioPath } = pathConfig;
-    const outPath = `${audioPath}/audio.mp3`;
+    console.log(">>>merge", resourcePath, audioPath);
+    const outPath = `${audioPath}audio.mp3`;
     let fileIndex = 0;
     trackList.forEach((trackItem, index) => {
-      if (trackAttrMap[trackItem.id] && !trackAttrMap[trackItem.id].silent) {
-        const { name, format, start, end, offsetL, offsetR } = trackItem as
-          | VideoTractItem
-          | AudioTractItem;
-        let filterTag = `${fileIndex}`;
-        if (offsetL > 0 || offsetR > 0) {
-          const clipS = (offsetL / 30).toFixed(2);
-          const clipE = ((end - start + offsetL) / 30).toFixed(2);
-          filters.push(`[${filterTag}]atrim=${clipS}:${clipE}[a${filterTag}]`);
-          filterTag = `a${fileIndex}`;
-        }
-        const delay = Math.floor(((start - trackStart) / 30) * 1000);
-        const resourceFile = `${resourcePath}${name}.${format}`;
-        inputFiles.push("-i", resourceFile);
-        filters.push(`[${filterTag}]adelay=${delay}|${delay}[s${fileIndex}]`);
-        filterSort.push(`[s${fileIndex}]`);
-        fileIndex++;
+      // if (trackAttrMap[trackItem.id] && !trackAttrMap[trackItem.id].silent) {
+      const {
+        name,
+        format = 'mp4',
+        start,
+        end,
+        offsetL = 0,
+        offsetR = 0,
+      } = trackItem as VideoTractItem | AudioTractItem;
+      let filterTag = `${fileIndex}`;
+      if (offsetL > 0 || offsetR > 0) {
+        const clipS = (offsetL / 30).toFixed(2);
+        const clipE = ((end - start + offsetL) / 30).toFixed(2);
+        filters.push(`[${filterTag}]atrim=${clipS}:${clipE}[a${filterTag}]`);
+        filterTag = `a${fileIndex}`;
       }
+      const delay = Math.floor(((start - trackStart) / 30) * 1000);
+      const resourceFile = `${resourcePath}${name}.${format}`;
+      console.log(resourceFile);
+      inputFiles.push("-i", resourceFile);
+      filters.push(`[${filterTag}]adelay=${delay}|${delay}[s${fileIndex}]`);
+      filterSort.push(`[s${fileIndex}]`);
+      fileIndex++;
+      // }
     });
     filters.push(filterSort.join(""));
     const filterComplex = `${filters.join(";")}amix=inputs=${

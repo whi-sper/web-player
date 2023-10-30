@@ -7,10 +7,10 @@ export const videoData: PlayerOption[] = [
     type: "video",
     // 10s 60fps
     // src: "https://xy-ai-video.oss-cn-hangzhou.aliyuncs.com/asset/Big_Buck_Bunny.mp4", // 低质量视频
-    src: "https://xy-ai-video.oss-cn-hangzhou.aliyuncs.com/asset/Sintel.mp4",
-    width: 1920,
-    height: 1080,
+    src: "https://xy-ai-video.oss-cn-hangzhou.aliyuncs.com/asset/Sintel-20s.mp4",
+    width: 1280,
+    height: 546,
     startTime: 0,
-    duration: 10,
+    duration: 21,
   },
 ];
