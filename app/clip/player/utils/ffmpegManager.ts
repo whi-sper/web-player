@@ -167,7 +167,6 @@ class FFManager extends EE {
   ) {
     if (force || !this.fileExist(filePath, fileName)) {
       const data = await fetchFile(fileUrl);
-      console.log(data);
       await this.ffmpeg.FS("writeFile", `${filePath}${fileName}`, data);
     }
     this.logDir(filePath);

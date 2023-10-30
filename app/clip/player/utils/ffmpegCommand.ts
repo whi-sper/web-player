@@ -45,7 +45,7 @@ export class Command {
       // if (trackAttrMap[trackItem.id] && !trackAttrMap[trackItem.id].silent) {
       const {
         name,
-        format = 'mp4',
+        format = "mp4",
         start,
         end,
         offsetL = 0,
@@ -111,6 +111,8 @@ export class Command {
           filePath,
           "-vf",
           `fps=${fps}`,
+          "-q:v",
+          2,
           "-s",
           `${size.w}x${size.h}`,
           `${framePath}${fileName}`,

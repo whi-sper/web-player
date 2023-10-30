@@ -104,7 +104,7 @@ export default class CanvasPlayer extends EE {
               startTime: start,
               duration: end - start,
               src: audioUrl,
-              volume: 0.1,
+              volume: 0.5,
               loop: false,
             })
           );
