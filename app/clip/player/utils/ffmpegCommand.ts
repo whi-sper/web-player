@@ -111,8 +111,9 @@ export class Command {
           filePath,
           "-vf",
           `fps=${fps}`,
+          // -q:v 0-51的数值，0代表最高质量
           "-q:v",
-          2,
+          "0",
           "-s",
           `${size.w}x${size.h}`,
           `${framePath}${fileName}`,

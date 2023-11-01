@@ -25,4 +25,14 @@ export const videoData: PlayerOption[] = [
     startTime: 0,
     duration: 10,
   },
+  {
+    id: uuidv4(),
+    name: "avatar",
+    type: "image",
+    src: "https://xy-ai-video.oss-cn-hangzhou.aliyuncs.com/asset/avatar.png",
+    width: 424,
+    height: 678,
+    startTime: 0,
+    duration: 10,
+  },
 ];

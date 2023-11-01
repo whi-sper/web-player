@@ -7,7 +7,9 @@
     <video id="webcodecs-output-video" controls></video><br />
     <input type="file" id="uploader" />
     <script>
-      let url = "/public/video/hd_265.mp4";
+      // let url = "/public/video/hd_265.mp4";
+      let url =
+        "https://xy-ai-video.oss-cn-hangzhou.aliyuncs.com/asset/TearsOfSteel-10s.mp4";
       // ("https://xy-mono-dev.oss-cn-hangzhou.aliyuncs.com/feedback/HEVC.mp4");
 
       let muxStarted = false;
@@ -330,6 +332,7 @@
       };
       file.onReady = (info) => {
         console.time("transcode time");
+        console.time("genFrame duration");
         muxStarted = true;
         videoTrack = info.videoTracks[0];
         // nb_samples: the number of track Samples(i.e. frames)
@@ -358,9 +361,9 @@
           height: videoH,
           hardwareAcceleration: "prefer-hardware",
           //  帧率
-          framerate: videoFramerate,
+          framerate: 60,
           // 比特率
-          bitrate: videoTrack.bitrate,
+          bitrate: 800000000000,
           // avc: { format: "avc" },
         });
         setupVideoDecoder({
@@ -404,6 +407,7 @@
           }
 
           if (countSample == nbSampleTotal) {
+            console.timeEnd("genFrame duration");
             videoDecoder.flush();
           }
 

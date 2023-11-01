@@ -115,10 +115,13 @@ export default class CanvasPlayer extends EE {
   async #drawCanvas(force: boolean = false) {
     const videoList: Array<any> = [];
     const audioList: Array<any> = [];
+    const imageList: Array<any> = [];
     this.#data.forEach((d) => {
       switch (d.type) {
         case "video":
           videoList.push(() => this.#drawToRenderCanvas(d));
+        case "image":
+          imageList.push(() => this.#drawToRenderCanvas(d));
       }
     });
 
@@ -131,6 +134,10 @@ export default class CanvasPlayer extends EE {
       (chain, nextPromise) => chain.then(() => nextPromise()),
       Promise.resolve()
     ); // 顺序绘制，保证视频在底部
+    await imageList.reduce(
+      (chain, nextPromise) => chain.then(() => nextPromise()),
+      Promise.resolve()
+    );
     await audioList.reduce(
       (chain, nextPromise) => chain.then(() => nextPromise()),
       Promise.resolve()
@@ -164,6 +171,24 @@ export default class CanvasPlayer extends EE {
           );
           resolve(true);
         });
+      } else {
+        const tempImage = new Image();
+        tempImage.src = playerItem.src;
+        tempImage.crossOrigin = "Anonymous";
+        tempImage.onload = () => {
+          this.#renderContext?.drawImage(
+            tempImage,
+            0,
+            0,
+            sourceWidth,
+            sourceHeight,
+            0,
+            0,
+            drawW / 3,
+            drawH / 3
+          );
+          resolve(true);
+        };
       }
     });
   }
@@ -301,6 +326,10 @@ export default class CanvasPlayer extends EE {
         // 等宽场景下高度溢出，则采用等高， 宽度左右留白
         defaultW = proportionalW;
       }
+    }
+    if (type === "image") {
+      defaultW = width;
+      defaultH = width;
     }
 
     // 由默认位置计算偏移缩放位置
