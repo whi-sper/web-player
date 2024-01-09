@@ -127,12 +127,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     return (1000 / averageTime).toFixed(2);
   }
 
-  function calculateFps(lastTime) {
+  function calculateFps(timeUsed) {
     tick += 1;
     if (tick >= 30) {
-      var now = performance.now();
-      fps = 1000 / (now - lastTime);
-      // lastTime = now;
+      fps = 1000 / timeUsed;
       lastFps = fps.toFixed(2);
       tick = 0;
     }
@@ -186,18 +184,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       case "JS": {
         jsTimeRecords.push(timeUsed);
         console.log("js");
-        // fpsNumDisplayElement.innerHTML = calcFPS(jsTimeRecords);
-        fpsNumDisplayElement.innerHTML = calculateFps(timeStart);
+        fpsNumDisplayElement.innerHTML = calculateFps(timeUsed);
         break;
       }
       case "WASM": {
         wasmTimeRecords.push(timeUsed);
-        fpsNumDisplayElement.innerHTML = calculateFps(timeStart);
+        fpsNumDisplayElement.innerHTML = calculateFps(timeUsed);
         break;
       }
       default:
         wasmTimeRecords.push(timeUsed);
-        fpsNumDisplayElement.innerHTML = calculateFps(timeStart);
+        fpsNumDisplayElement.innerHTML = calculateFps(timeUsed);
     }
 
     // continue.
